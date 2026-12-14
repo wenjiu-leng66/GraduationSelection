@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.sln text eol=crlf
+*.png binary
+*.jpg binary
+*.zip binary
+*.cmd text eol=crlf
+licenses/** -text
