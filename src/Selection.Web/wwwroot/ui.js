@@ -11,6 +11,7 @@ const app = $('#app'),
   modal = $('#modal'),
   notice = $('#notice');
 const state = { rights: [], batches: [], batchId: 0, view: '', filters: {}, topics: [], mine: [] };
+// 页面用会话返回的权限决定显示哪些操作。直接调用接口时，服务端 AccessFilter 仍会重新校验。
 const can = (code) => state.rights.includes(code);
 const batch = () => state.batches.find((b) => b.id === state.batchId);
 const fmt = (d) => (d ? d.slice(0, 16).replace('T', ' ') : '—');

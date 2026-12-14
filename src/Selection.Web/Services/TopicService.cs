@@ -1,5 +1,8 @@
 namespace Selection.Services;
 
+/// <summary>
+/// 核验课题级数据权限。Guides 查询当前用户是否指导该题，ForGuide 按操作要求进一步检查主指导身份。
+/// </summary>
 public sealed class TopicService(Database db, Actor actor)
 {
     public List<Row> List(int batchId, bool mine)
@@ -15,13 +18,16 @@ public sealed class TopicService(Database db, Actor actor)
             """, new { batchId, all, uid = actor.Id, history = actor.Can("batch.manage") });
     }
 
+    // Guides 视图只含主指导和已接受邀请的联指。查询必须同时匹配课题 ID 和当前用户 ID。
     public bool Guides(int id) => db.Number("SELECT COUNT(*) FROM Guides WHERE TopicId=@id AND UserId=@uid",
         new { id, uid = actor.Id }) > 0;
 
     public Row ForGuide(int id, bool leadOnly = false)
     {
+        // [RBAC-范围] 即使持有 review.decide，非本题指导教师仍会在这里被拒绝并返回 403。
         Allow(Guides(id));
         var topic = db.One("SELECT * FROM TopicInfo WHERE Id=@id", new { id });
+        // 审核允许本题任一指导教师操作。移交等操作传入 leadOnly=true，只有主指导可继续。
         Allow(!leadOnly || topic.Int("LeadId") == actor.Id);
         return topic;
     }

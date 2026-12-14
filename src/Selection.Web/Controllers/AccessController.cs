@@ -3,9 +3,14 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Selection.Controllers;
 
+/// <summary>
+/// RBAC0 的配置入口。维护用户、角色与权限点，并写入用户到角色、角色到权限两组多对多关系。
+/// 这里决定用户拥有哪些权限。调用具体业务接口时，由 AccessFilter 和 Actor 读取配置并核验。
+/// </summary>
 [ApiController, Route("api")]
 public class AccessController(Database db, Actor actor, PasswordHasher<string> hasher) : ControllerBase
 {
+    // 多个权限是“或”的关系。持有 user.manage 或 user.assign 的任意一项，就能读取用户列表。
     [HttpGet("users"), Need("user.manage", "user.assign")]
     public object Users() => db.Query("""
         SELECT u.Id,u.Number,u.Name,u.Major,u.Enabled,STRING_AGG(r.Name,N'、') Roles,
@@ -32,6 +37,7 @@ public class AccessController(Database db, Actor actor, PasswordHasher<string> h
         actor.Log("新增账号", number);
         if (input.RoleIds?.Length > 0)
         {
+            // 在类内直接调用 SetRoles 不会再次触发 MVC 过滤器，所以创建账号时若要一并授权，必须在此额外校验。
             Allow(actor.Can("user.assign"));
             SetRoles(id, new Grant(input.RoleIds));
         }
@@ -57,6 +63,7 @@ public class AccessController(Database db, Actor actor, PasswordHasher<string> h
         actor.Log("重置密码", number);
     }
 
+    // 用户授权。将目标用户的角色替换为本次提交的去重集合，同一用户可同时拥有多个角色。
     [HttpPost("users/{id:int}/roles"), Need("user.assign")]
     public void SetRoles(int id, Grant input)
     {
@@ -75,6 +82,7 @@ public class AccessController(Database db, Actor actor, PasswordHasher<string> h
         FROM Roles r LEFT JOIN RolePermissions rp ON rp.RoleId=r.Id GROUP BY r.Id,r.Name,r.Note ORDER BY r.Id
         """);
 
+    // 角色本身是数据。新增角色后，使用 SetPermissions 配置其可执行的操作。
     [HttpPost("roles/{id:int}"), Need("role.manage")]
     public object Role(int id, RoleEdit input)
     {
@@ -95,6 +103,7 @@ public class AccessController(Database db, Actor actor, PasswordHasher<string> h
         actor.Log("删除角色", $"角色 #{id}");
     }
 
+    // 角色授权。更新角色与权限点的关联，所有持有该角色的用户在下一次请求时获得新的生效权限。
     [HttpPost("roles/{id:int}/permissions"), Need("role.grant")]
     public void SetPermissions(int id, Grant input)
     {
@@ -118,6 +127,7 @@ public class AccessController(Database db, Actor actor, PasswordHasher<string> h
     [HttpGet("permissions"), Need("permission.manage", "role.grant", "role.manage")]
     public object Points() => db.Query("SELECT * FROM Permissions ORDER BY Id");
 
+    // 内置权限代码与接口的 Need 声明对应。自定义权限点可以分配给角色，业务代码引用它后才有实际效果。
     [HttpPost("permissions/{id:int}"), Need("permission.manage")]
     public object Permission(int id, PermissionEdit input)
     {

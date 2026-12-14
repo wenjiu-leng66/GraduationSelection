@@ -13,6 +13,9 @@ public sealed class Row() : Dictionary<string, object?>(StringComparer.OrdinalIg
 }
 
 // 每次 HTTP 请求一个连接。SQL 标识符来自程序常量，业务数据全部绑定为参数。
+/// <summary>
+/// 为一个请求提供数据库连接和事务。受保护的写请求先取得事务锁，再读取权限并写入业务数据。
+/// </summary>
 public sealed class Database(IConfiguration config) : IDisposable
 {
     private readonly SqlConnection connection = new(config.GetConnectionString("Selection"));
@@ -86,6 +89,7 @@ public sealed class Database(IConfiguration config) : IDisposable
 
     public void Dispose()
     {
+        // 写请求若因权限不足提前抛出异常，未提交的事务在请求结束时释放并回滚，同时解除事务锁。
         transaction?.Dispose(); // 异常路径回滚
         connection.Dispose();
     }

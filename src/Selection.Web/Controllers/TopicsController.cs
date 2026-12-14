@@ -1,5 +1,8 @@
 namespace Selection.Controllers;
 
+/// <summary>
+/// 课题与联合指导接口。Need 检查能否进入动作，TopicService 根据具体操作区分主指导、联指和受邀人。
+/// </summary>
 [ApiController, Route("api")]
 public class TopicsController(TopicService topics) : ControllerBase
 {

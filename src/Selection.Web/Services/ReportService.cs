@@ -1,5 +1,8 @@
 namespace Selection.Services;
 
+/// <summary>
+/// 汇总双选结果。统计未匹配学生时，依据用户是否拥有 apply.own 权限确定候选人，角色改名不影响查询。
+/// </summary>
 public sealed class ReportService(Database db, Actor actor)
 {
     public List<Row> Matches(int batchId) => db.Query("""

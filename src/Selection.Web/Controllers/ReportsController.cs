@@ -1,5 +1,8 @@
 namespace Selection.Controllers;
 
+/// <summary>
+/// 查询、异常处理和导出分别授权。仅获授 report.read 时可以查看统计，导出还需 report.export。
+/// </summary>
 [ApiController, Route("api")]
 public class ReportsController(ReportService reports) : ControllerBase
 {

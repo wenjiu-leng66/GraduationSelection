@@ -248,6 +248,7 @@ function topicForm(t) {
     { wide: true },
   );
 }
+// 这里控制审核按钮是否显示。审核请求到达服务端后，还要经过 Need 声明的权限检查和 ForGuide 的课题检查。
 function reviewButtons(r) {
   if (r.state === 'Pending' && can('review.decide') && inWindow(batch(), 'review'))
     return btn('accept', '通过', r.id, 'link green-text') + btn('reject', '不通过', r.id, 'link red-text');

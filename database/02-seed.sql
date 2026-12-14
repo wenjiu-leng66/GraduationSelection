@@ -28,10 +28,12 @@ INSERT dbo.Permissions(Code,Name,BuiltIn) VALUES
 ('result.revoke',N'撤销异常录取',1),('result.publish',N'统一公布结果',1),
 ('exit.read',N'查询退出记录',1),('report.read',N'查看全局统计和名单',1),
 ('report.export',N'导出 Excel 名单',1);
+-- 以下只配置演示账号的初始角色与权限。运行时依据关联表判断权限，管理员可通过授权接口修改。
 INSERT dbo.UserRoles(UserId,RoleId)
 SELECT Id, CASE WHEN Number=N'admin' THEN 3 WHEN Number LIKE N'T%' THEN 2 ELSE 1 END FROM dbo.Users;
 INSERT dbo.RolePermissions(RoleId,PermissionId)
 SELECT 1,Id FROM dbo.Permissions WHERE Code IN ('catalog.read','apply.own')
+-- 演示教师角色分配了 review.* 中的审核、退出权限。实际判定时逐个精确匹配权限代码。
 UNION ALL SELECT 2,Id FROM dbo.Permissions WHERE Code LIKE 'topic.%' OR Code LIKE 'team.%' OR Code LIKE 'review.%'
 UNION ALL SELECT 3,Id FROM dbo.Permissions WHERE Code='catalog.read' OR Id>=10;
 

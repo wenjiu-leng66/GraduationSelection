@@ -1,7 +1,11 @@
 namespace Selection.Services;
 
+/// <summary>
+/// 报名和审核的业务服务。处理本人报名、指导教师审核与退出等操作，并按记录核对访问范围。
+/// </summary>
 public sealed class EnrollmentService(Database db, Actor actor, TopicService topics)
 {
+    // 用当前登录用户的 ID 筛选，学生不能通过传入其他学号查看别人的报名。
     public object Mine() => db.Query("SELECT * FROM ApplicationInfo WHERE StudentId=@uid ORDER BY Id DESC",
         new { uid = actor.Id });
 
@@ -93,12 +97,15 @@ public sealed class EnrollmentService(Database db, Actor actor, TopicService top
         }
     }
 
+    // 通过接口权限检查后，从报名记录读取真实的 TopicId，交给 ForGuide 验证当前教师与课题的关系。
     public void Review(int id, Decision input)
     {
         var a = db.One("SELECT * FROM Applications WHERE Id=@id", new { id });
+        // 此时用户有审核权限。若未参与本题指导，ForGuide 在任何审核写入发生前抛出 403。
         var t = topics.ForGuide(a.Int("TopicId"));
         TopicService.Active(t);
         var now = Database.Now;
+        // 身份、权限和课题范围均满足后再检查审核期及报名状态。这些业务条件冲突时返回 409。
         Ensure(t.Flag("IsOpen") && now >= t.Date("ReviewStart") && now < t.Date("ReviewEnd"), "当前不在审核开放期内");
         Ensure(a.Text("State") == "Pending", "该报名已处理或失效，请刷新名单");
         var args = new
@@ -110,6 +117,7 @@ public sealed class EnrollmentService(Database db, Actor actor, TopicService top
             topic = a.Int("TopicId"),
             reason = Field(input.Reason, "审核理由", 500, false)
         };
+        // 教师选择“不通过”是一次正常的审核决定，仍会写入业务记录。权限被拒绝时则执行不到这里。
         if (!input.Accept)
         {
             db.Execute("""

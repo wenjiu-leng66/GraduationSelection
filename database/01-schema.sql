@@ -1,4 +1,5 @@
 -- 在新建的项目库执行。应用初始化器在单一事务中执行本文件及可选的种子脚本。
+-- RBAC0 的三个主体是用户、角色和权限点。业务接口使用 Permissions.Code，不依赖角色名称。
 CREATE TABLE dbo.Users (
     Id int IDENTITY PRIMARY KEY,
     Number nvarchar(32) NOT NULL UNIQUE,
@@ -19,11 +20,13 @@ CREATE TABLE dbo.Permissions (
     Name nvarchar(60) NOT NULL,
     BuiltIn bit NOT NULL DEFAULT 0
 );
+-- 用户与角色是多对多关系。复合主键防止给同一用户重复分配相同角色。
 CREATE TABLE dbo.UserRoles (
     UserId int NOT NULL REFERENCES dbo.Users(Id),
     RoleId int NOT NULL REFERENCES dbo.Roles(Id),
     PRIMARY KEY(UserId, RoleId)
 );
+-- 角色与权限点也是多对多关系。多个角色可以复用同一权限点。
 CREATE TABLE dbo.RolePermissions (
     RoleId int NOT NULL REFERENCES dbo.Roles(Id),
     PermissionId int NOT NULL REFERENCES dbo.Permissions(Id),
@@ -100,11 +103,13 @@ CREATE TABLE dbo.AuditLog (
     CreatedAt datetime2 NOT NULL DEFAULT DATEADD(hour,8,SYSUTCDATETIME())
 );
 GO
+-- Actor.Load 按用户 ID 查询此视图。连接两张关联表取得各角色的权限代码，DISTINCT 去重得到并集。
 CREATE VIEW dbo.UserPermissions AS
     SELECT DISTINCT ur.UserId,p.Code FROM dbo.UserRoles ur
     JOIN dbo.RolePermissions rp ON rp.RoleId=ur.RoleId
     JOIN dbo.Permissions p ON p.Id=rp.PermissionId;
 GO
+-- 接口权限之外还需验证数据范围。此视图把主指导和已接受的联指汇总为课题与教师的对应关系。
 CREATE VIEW dbo.Guides AS
     SELECT Id AS TopicId, LeadId AS UserId, CAST(1 AS bit) AS IsLead FROM dbo.Topics
     UNION ALL

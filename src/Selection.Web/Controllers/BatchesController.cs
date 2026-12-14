@@ -1,5 +1,8 @@
 namespace Selection.Controllers;
 
+/// <summary>
+/// 批次管理和结果发布分别要求 batch.manage 和 result.publish，可将两项工作分配给不同角色。
+/// </summary>
 [ApiController, Route("api/batches")]
 public class BatchesController(Database db, Actor actor) : ControllerBase
 {
